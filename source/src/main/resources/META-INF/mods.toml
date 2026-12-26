@@ -1,0 +1,31 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="wheelcha"
+version="${version}"
+displayName="WheelChair Mod"
+description="毕业轮椅，低调但无敌"
+authors="小鲸"
+
+[[dependencies.wheelcha]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.wheelcha]]
+    modId="curios"
+    mandatory=true
+    versionRange="[5,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.wheelcha]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.20.2)"
+    ordering="NONE"
+    side="BOTH"
