@@ -1,0 +1,61 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'net.minecraftforge.gradle' version '[6.0.6,6.2)'
+}
+
+version = '1.0.0'
+group = 'com.xiaojing.wheelcha'
+base {
+    archivesName = 'wheelcha'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+
+    runs {
+        client {
+            workingDirectory project.file('run')
+            mods {
+                wheelcha { source sourceSets.main }
+            }
+        }
+        server {
+            workingDirectory project.file('run')
+            mods {
+                wheelcha { source sourceSets.main }
+            }
+        }
+    }
+}
+
+repositories {
+    maven { url = 'https://maven.minecraftforge.net/' }
+    // Curios
+    maven { url = 'https://maven.theillusivec4.top/' }
+    mavenCentral()
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.32'
+    // 饰品栏支持；运行时需要玩家自己装 Curios（mods.toml 里已声明为必需前置）
+    compileOnly "top.theillusivec4.curios:curios-forge:${curios_version}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+// 给 mods.toml 填版本号
+tasks.named('processResources', ProcessResources) {
+    var properties = [
+            version      : version,
+            curios_version: curios_version,
+    ]
+    inputs.properties(properties)
+    filesMatching('META-INF/mods.toml') {
+        expand(properties)
+    }
+}

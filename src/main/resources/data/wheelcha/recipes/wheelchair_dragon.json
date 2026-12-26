@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": [
+    {
+      "item": "wheelcha:dragon_upgrade_template"
+    }
+  ],
+  "base": [
+    {
+      "item": "wheelcha:wheelchair_netherite"
+    }
+  ],
+  "addition": [
+    {
+      "item": "minecraft:dragon_egg"
+    }
+  ],
+  "result": {
+    "item": "wheelcha:wheelchair_dragon"
+  }
+}

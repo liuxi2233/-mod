@@ -1,0 +1,9 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.minecraftforge.net/' }
+        gradlePluginPortal()
+        maven { url = 'https://maven.theillusivec4.top/' }
+    }
+}
+
+rootProject.name = 'wheelcha'
