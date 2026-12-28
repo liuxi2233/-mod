@@ -32,6 +32,15 @@ public class WheelChairEntity extends Horse implements IEntityAdditionalSpawnDat
     // 开启飞行时最小的向上分量（水平初速在配置里：flight.launch_speed）
     private static final double GLIDE_LAUNCH_LIFT = 0.25;
 
+    // ---------- 骑乘座位高度 ----------
+    // 1.20.1 里乘客位置 = 实体 y + getPassengersRidingOffset() + 乘客自己的 getMyRidingOffset()
+    // （玩家是 -0.35）。默认 getPassengersRidingOffset() = 身高×0.75，本实体高 1.0，
+    // 玩家原点会落在 y=0.40。但玩家骑乘姿势是「腿前伸坐着」，屁股（髋部）在玩家原点上方 0.704 格
+    // （玩家模型 12px × 0.9375 / 16），默认就会悬在座垫（模型顶面 y≈0.586）上方半格。
+    // 所以这里把偏移改小，让髋部正好坐进座垫：0.23 - 0.35 + 0.704 ≈ 0.584。
+    // 注意：以后若改了实体模型 JSON 里的座垫高度，这个常量要跟着改。
+    private static final double SEAT_RIDING_OFFSET = 0.23;
+
     private UUID ownerUUID;
     /** 阶段 id。数值不存在实体上，每次用时现查，这样配置/数据包改了立刻生效 */
     private ResourceLocation tierId = WheelchairTiers.DIAMOND;
@@ -87,6 +96,12 @@ public class WheelChairEntity extends Horse implements IEntityAdditionalSpawnDat
     @Override
     public boolean isSaddled() {
         return true;
+    }
+
+    @Override
+    public double getPassengersRidingOffset() {
+        // 让玩家坐在座垫上而不是悬在椅子上方，见 SEAT_RIDING_OFFSET 的说明
+        return SEAT_RIDING_OFFSET;
     }
 
     @Override

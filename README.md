@@ -165,7 +165,33 @@ public static final RegistryObject<Item> STAR_WHEELCHAIR = ITEMS.register("wheel
 > 国内网络下 Gradle 和 Forge 的下载可能很慢。可以编辑 `gradle/wrapper/gradle-wrapper.properties` 里的
 > `distributionUrl` 换成镜像，例如腾讯云的 `https://mirrors.cloud.tencent.com/gradle/gradle-8.10.2-bin.zip`。
 
-`tools/` 下的 Python 脚本用来重新生成配置类资源（物品模型、名称、配方、物品贴图），改了之后运行 `python tools/gen_assets.py`。它们只是辅助工具，不参与构建。
+`tools/` 下的 Python 脚本用来重新生成资源，它们只是辅助工具，不参与构建：
+
+| 脚本 | 用途 |
+|---|---|
+| `python tools/gen_assets.py` | 物品模型、名称、配方、Curios 标签 |
+| `python tools/gen_item_textures.py` | 三个阶段的 16×16 物品贴图（把金色像素换成阶段色） |
+| `python tools/gen_entity_models.py` | 三个阶段的**实体模型 JSON**（`assets/wheelcha/models/entity/`）和 **128×128 实体贴图图集**（`assets/wheelcha/textures/entity/`） |
+| `python tools/preview_entity_models.py [输出目录]` | 离线预览：不开游戏，直接读上面的 JSON 和图集，软渲染出三视图 PNG（默认写到 `preview/`） |
+
+改实体外观的流程：改 `gen_entity_models.py` 里的几何 / 贴图函数 → 重新运行它 → 用 `preview_entity_models.py` 看效果 → `gradlew build`。
+
+## 实体模型
+
+三个阶段的轮椅各有自己的一套模型和贴图，都是 `gen_entity_models.py` 生成的：
+
+| 阶段 | 造型 | 贴图 |
+|---|---|---|
+| 钻石 | 竞速轻量：五辐涡轮轮、亮面座下气动舱、尾翼式侧板、靠背冰晶菱形徽记（发光） | 冷调碳纤维 + 打孔皮 + 明亮式切割宝石 |
+| 下界合金 | 黑金装甲：八辐粗轮、带金色脊线的弧形挡泥板、侧装甲裙板、靠背金冠四芒星（发光） | 暖调碳纤维 + 菱形绗缝皮 + 四芒星 |
+| 龙 | 龙翼：每侧 4 片后掠翼刃、两根龙角 + 中央脊鳍、尾翼、靠背龙眼核心（发光）、轮毂紫瞳 | 鳞片碳纤维 + 鳞片皮 + 竖瞳龙眼 |
+
+- 模型文件：`assets/wheelcha/models/entity/wheelchair_<阶段路径>.json`，是本模组自己的简单格式（`box` / `cyl` / `torus` 三种图元 + 材质名 + 可选旋转；带 `spin` 的组渲染时绕 X 轴滚动）。格式说明写在 `gen_entity_models.py` 顶部。
+- 贴图：`assets/wheelcha/textures/entity/wheelchair_<阶段路径>.png`，128×128 的 4×4 图集，每格 32px 一种材质。带 tint 的材质（`accent*`、`hub`、`glow`、`gem`）画成灰度，渲染时乘阶段的 `accent_color`，所以改配置/数据包的点缀色，车架、轮毂、徽记、发光件会跟着变色；`glow` / `gem` 用 `RenderType.eyes` 单独画一遍，不受光照影响。
+- 车轮：后大轮和前万向轮是 `spin` 组，按实体水平走过的距离累计转角（转角 = 距离 / 半径），推着走、骑着走都会滚。
+- **座位对齐**：玩家骑上来用的是原版骑乘姿势（腿前伸、手臂前伸），髋部在玩家原点上方 0.704 格。`WheelChairEntity.getPassengersRidingOffset()` 返回 `0.23`，让髋部正好落在座垫上（默认的「身高×0.75」会让玩家悬空半格）。如果改了模型里座垫顶面的高度（现在是 y≈0.586），这个常量要跟着改：新值 = 座垫顶面高度 − 0.354。
+- **附属模组 / 数据包新阶段**：没有专属模型文件时自动退回下界合金的外观（颜色仍按你的 `accent_color` 染）。想要自己的模型，就在你的模组里放
+  `assets/<你的命名空间>/models/entity/wheelchair_<阶段路径>.json` 和 `assets/<你的命名空间>/textures/entity/wheelchair_<阶段路径>.png`（照抄一份自带 JSON 改一改也行）。
 
 ## 目录结构
 
@@ -181,14 +207,17 @@ src/main/java/com/xiaojing/wheelcha/
 ├── handler/WheelChairEvents.java  战斗、减伤、不死庇护、烟花加速、攻速
 ├── data/TierReloadListener.java   数据包里的阶段
 ├── compat/WheelchairCurios.java   Curios 适配
-└── client/                        渲染器、按键
+└── client/
+    ├── WheelChairRenderer.java    画模型：盒子/圆柱/圆环、按阶段染色、自发光第二遍、车轮滚动
+    ├── WheelChairModel.java       读实体模型 JSON（带缓存，缺模型时退回下界合金）
+    └── …                          按键、客户端钩子
 ```
 
 ## 已知限制
 
-- 实体外观是用代码画的简单几何体，不是精细模型。
+- 实体模型是盒子 / 圆柱 / 圆环拼的低多边形风格，不是 Blockbench 那种自由曲面模型。
 - 只支持 Minecraft 1.20.1，其它版本需要重新移植。
-- 轮子没有滚动动画。
+- 轮椅在飞行时轮子也按水平位移滚动；没有单独的转向/倾斜动画。
 
 ## 许可
 
