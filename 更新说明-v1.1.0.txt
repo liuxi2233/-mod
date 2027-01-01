@@ -1,11 +1,4 @@
-Wheelcha v1.1.0 更新内容
-====================
 
-本次更新的文件列表：
-
-【核心文件】
-✓ wheelcha-1.1.0-mc1.20.1-forge.jar（237 KB）
-  → 直接拖到 GitHub Release 附件
 
 【源码更新】
 ✓ src/main/java/com/xiaojing/wheelcha/entity/BossFx.java（新）
@@ -48,20 +41,3 @@ Wheelcha v1.1.0 更新内容
 ✓ src/main/resources/assets/wheelcha/textures/entity/*.png（3 个 BOSS 贴图）
 
 ====================
-
-上传步骤：
-
-1. GitHub Release：
-   - Tag: v1.1.0
-   - Title: Wheelcha v1.1.0 - BOSS技能全实装
-   - Description: 复制 RELEASE_DESCRIPTION.md 内容
-   - 附件：wheelcha-1.1.0-mc1.20.1-forge.jar
-
-2. 仓库代码更新：
-   - 只需要替换上面列出的文件
-   - 不用传整个源码包
-   - GitHub 网页 "Upload files" 或者 git push
-
-====================
-
-下次更新只需要传变化的文件，不用传几百 KB 的完整包！
