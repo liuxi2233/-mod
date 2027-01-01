@@ -2,6 +2,7 @@ package com.xiaojing.wheelcha.network;
 
 import com.xiaojing.wheelcha.WheelchairTiers;
 import com.xiaojing.wheelcha.WheelchaMod;
+import com.xiaojing.wheelcha.client.WheelchairClientHooks;
 import com.xiaojing.wheelcha.compat.WheelchairCurios;
 import com.xiaojing.wheelcha.entity.WheelChairEntity;
 import com.xiaojing.wheelcha.item.WheelChairItem;
@@ -46,6 +47,25 @@ public final class WheelchairNetwork {
                 .decoder(buf -> new WheelchairActionPacket(buf.readVarInt()))
                 .consumerMainThread(WheelchairNetwork::handle)
                 .add();
+        // 服务端 → 客户端：骑乘时按 E，服务端回这条消息让客户端打开玩家自己的背包。
+        // 处理体用 DistExecutor 推到客户端执行，服务端（专用服）永远不会加载客户端类。
+        CHANNEL.messageBuilder(OpenInventoryPacket.class, 1, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((msg, buf) -> { })
+                .decoder(buf -> new OpenInventoryPacket())
+                .consumerMainThread(WheelchairNetwork::handleOpenInventory)
+                .add();
+    }
+
+    /** 让某个玩家打开自己的背包界面（服务端调用） */
+    public static void openInventory(ServerPlayer player) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new OpenInventoryPacket());
+    }
+
+    private static void handleOpenInventory(OpenInventoryPacket msg, Supplier<NetworkEvent.Context> contextSupplier) {
+        NetworkEvent.Context context = contextSupplier.get();
+        context.setPacketHandled(true);
+        net.minecraftforge.fml.DistExecutor.safeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
+                () -> () -> WheelchairClientHooks.openLocalPlayerInventory());
     }
 
     public static void send(int action) {

@@ -84,6 +84,14 @@ def emit(parts, M, model, faces):
     for part in parts:
         mat = part['mat']
         col, row, tint, emis = MATERIALS[mat]
+        if 'emissive' in part:
+            emis = bool(part['emissive'])
+        # 固定色部件（JSON 里写了 "color"）：不跟 accent 走，直接乘这个颜色
+        fixed = None
+        if 'color' in part:
+            cs = str(part['color']).replace('#', '')
+            fixed = np.array([int(cs[i:i + 2], 16) / 255.0 for i in (0, 2, 4)], dtype=np.float32)
+            tint = False
         ou, ov = col * tile, row * tile
         P = M
         if 'rot' in part:
@@ -97,7 +105,7 @@ def emit(parts, M, model, faces):
             u = ((ou + lu) / tex)[:, None]
             v = ((ov + lv) / tex)[:, None]
             uv = np.hstack([u, v])
-            faces.append((w, n, uv, tint, emis, None))
+            faces.append((w, n, uv, tint, emis, None, fixed))
 
         if part['type'] == 'box':
             x0, y0, z0 = part['from']
@@ -201,7 +209,7 @@ def ground_faces():
                 d = math.exp(-(((x / 0.46) ** 2 + ((z + 0.08) / 0.62) ** 2) ** 1.6))
                 k = base * (1.0 - 0.55 * d) * (1.0 - 0.25 * min(1.0, math.hypot(x, z) / 2.0))
                 cols.append((k * 0.92, k * 0.97, k * 1.12))
-            out.append((co, np.tile(np.array([0.0, 1.0, 0.0]), (4, 1)), np.zeros((4, 2)), False, False, np.array(cols, dtype=np.float32)))
+            out.append((co, np.tile(np.array([0.0, 1.0, 0.0]), (4, 1)), np.zeros((4, 2)), False, False, np.array(cols, dtype=np.float32), None))
     return out
 
 
@@ -264,7 +272,7 @@ def rider_faces():
                 w = (co @ M[:3, :3].T) + M[:3, 3]
                 nn = np.tile(np.array(nrm, dtype=np.float64) @ R.T, (4, 1))
                 nn = nn / np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9)
-                out.append((w, nn, np.zeros((4, 2)), False, False, np.tile(col, (4, 1))))
+                out.append((w, nn, np.zeros((4, 2)), False, False, np.tile(col, (4, 1)), None))
     return out
 
 
@@ -294,7 +302,7 @@ def render(model, atlas, accent, yaw, pitch, dist, target, size=460, fov=30.0, r
     L2 = np.array([0.60, 0.35, 0.72]); L2 /= np.linalg.norm(L2)
     L3 = -fwd  # ??????????????????
 
-    for w, n, uv, tint, emis, flat in faces:
+    for w, n, uv, tint, emis, flat, fixed in faces:
         rel = w - cam
         xc = rel @ right
         yc = rel @ up
@@ -318,10 +326,11 @@ def render(model, atlas, accent, yaw, pitch, dist, target, size=460, fov=30.0, r
             upx = np.clip((uv[:, 0] * tw).astype(np.int32), 0, tw - 1)
             vpx = np.clip((uv[:, 1] * th).astype(np.int32), 0, th - 1)
             col = atlas[vpx, upx].astype(np.float32) / 255.0
-            if tint:
-                col = col * acc
+            mul = fixed if fixed is not None else (acc if tint else None)
+            if mul is not None:
+                col = col * mul
             if emis:
-                col = np.clip(col * 1.25 + 0.06 * acc, 0, 1)
+                col = np.clip(col * 1.25 + 0.06 * (fixed if fixed is not None else acc), 0, 1)
             col = col * shade[:, None]
         # 拆成两个三角形
         for (a, b, c) in ((0, 1, 2), (0, 2, 3)):

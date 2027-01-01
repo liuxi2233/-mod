@@ -158,10 +158,12 @@ public class WheelChairEntity extends Horse implements IEntityAdditionalSpawnDat
 
     @Override
     public void openCustomInventoryScreen(Player player) {
-        // 骑着时按 E 原本会打开「马的背包」。这里改成打开玩家自己的背包。
-        // 这个方法只在客户端被调用；客户端类放在 client 包里，服务端永远不会加载它。
-        if (this.level().isClientSide) {
-            com.xiaojing.wheelcha.client.WheelchairClientHooks.openPlayerInventory(player);
+        // 骑乘时按 E：客户端把「开背包」命令发给服务端，这个方法在服务端被调用。
+        // 开界面只能在客户端做，所以回发一条消息，让客户端打开玩家自己的背包
+        //（而不是马的背包）。之前这里只写了客户端分支，服务端收到后什么都不做，
+        // 所以按 E 没反应——这就是「轮椅上打不开背包」的原因。
+        if (!this.level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+            com.xiaojing.wheelcha.network.WheelchairNetwork.openInventory(sp);
         }
     }
 

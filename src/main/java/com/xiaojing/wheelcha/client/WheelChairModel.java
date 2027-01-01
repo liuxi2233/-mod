@@ -60,6 +60,8 @@ public final class WheelChairModel {
         public Kind kind;
         public int tileX, tileY;
         public boolean tinted, emissive;
+        /** 固定色 0xRRGGBB（JSON 里写了 "color" 才有）；>=0 时不跟 accent 走，直接乘这个颜色 */
+        public int color = -1;
 
         // box：两角坐标；可选绕 origin 旋转（度，顺序 Rz → Ry → Rx）
         public float x0, y0, z0, x1, y1, z1;
@@ -99,25 +101,45 @@ public final class WheelChairModel {
         String key = ns + ":" + path;
         WheelChairModel m = CACHE.get(key);
         if (m == null) {
-            m = load(ns, path);
+            m = loadWheelchair(ns, path);
             CACHE.put(key, m);
         }
         return m;
     }
 
-    private static WheelChairModel load(String ns, String path) {
-        WheelChairModel m = tryLoad(ns, path);
+    /**
+     * 取任意实体模型（不限轮椅）：模型 /assets/&lt;ns&gt;/models/entity/&lt;baseName&gt;.json，
+     * 贴图 /assets/&lt;ns&gt;/textures/entity/&lt;baseName&gt;.png。结果缓存，线程安全。
+     * 模型缺失/读坏时返回空模型（不渲染），不让游戏崩。坠月龙嗣等非轮椅实体走这里。
+     */
+    public static WheelChairModel getEntityModel(String ns, String baseName) {
+        String key = ns + ":" + baseName;
+        WheelChairModel m = CACHE.get(key);
+        if (m == null) {
+            m = tryLoadBase(ns, baseName);
+            if (m == null) {
+                LOGGER.error("实体模型 {}:{} 不存在或读取失败，使用空模型（不渲染）", ns, baseName);
+                m = new WheelChairModel();
+            }
+            CACHE.put(key, m);
+        }
+        return m;
+    }
+
+    /** 轮椅模型：没有专属模型时退回下界合金外观 */
+    private static WheelChairModel loadWheelchair(String ns, String path) {
+        WheelChairModel m = tryLoadBase(ns, "wheelchair_" + path);
         if (m != null) return m;
-        WheelChairModel fb = tryLoad(WheelchaMod.MODID, "netherite");
+        WheelChairModel fb = tryLoadBase(WheelchaMod.MODID, "wheelchair_netherite");
         if (fb != null) return fb;
         return new WheelChairModel();   // 连自带模型都没了：空模型（不画），不让游戏崩
     }
 
     @Nullable
-    private static WheelChairModel tryLoad(String ns, String path) {
-        if (!path.matches("[a-z0-9_\\-]+") || !ns.matches("[a-z0-9_\\.\\-]+")) return null;
+    private static WheelChairModel tryLoadBase(String ns, String baseName) {
+        if (!baseName.matches("[a-z0-9_\\-]+") || !ns.matches("[a-z0-9_\\.\\-]+")) return null;
         // 注意：资源路径是绝对路径（/assets/...），getResourceAsStream 对绝对路径走 ClassLoader
-        String res = "/assets/" + ns + "/models/entity/wheelchair_" + path + ".json";
+        String res = "/assets/" + ns + "/models/entity/" + baseName + ".json";
         try (InputStream in = WheelChairModel.class.getResourceAsStream(res)) {
             if (in == null) return null;
             JsonObject root = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -144,10 +166,10 @@ public final class WheelChairModel {
                 }
                 m.groups.add(g);
             }
-            m.texture = new ResourceLocation(ns, "textures/entity/wheelchair_" + path + ".png");
+            m.texture = new ResourceLocation(ns, "textures/entity/" + baseName + ".png");
             return m;
         } catch (Exception ex) {
-            LOGGER.error("轮椅模型 {}:wheelchair_{}.json 读取失败，退回默认外观：{}", ns, path, ex.toString());
+            LOGGER.error("模型 {}:{} 读取失败：{}", ns, baseName, ex.toString());
             return null;
         }
     }
@@ -166,6 +188,14 @@ public final class WheelChairModel {
         p.tinted = mat.equals("accent") || mat.equals("accent_dk") || mat.equals("accent_lt")
                 || mat.equals("hub") || mat.equals("glow") || mat.equals("gem");
         p.emissive = mat.equals("glow") || mat.equals("gem");
+        // 可选覆盖：color（固定色，不跟 accent 走）+ emissive（强制发光/强制不发光）
+        if (o.has("color")) {
+            String cs = o.get("color").getAsString().replace("#", "");
+            p.color = Integer.parseInt(cs, 16) & 0xFFFFFF;
+        }
+        if (o.has("emissive")) {
+            p.emissive = o.get("emissive").getAsBoolean();
+        }
         String type = o.get("type").getAsString();
         switch (type) {
             case "box" -> {

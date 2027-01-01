@@ -17,4 +17,12 @@ public final class WheelchairClientHooks {
     public static void openPlayerInventory(Player player) {
         Minecraft.getInstance().setScreen(new InventoryScreen(player));
     }
+
+    /** 收到服务端「开背包」消息：打开本地玩家的背包（玩家不在了就不开） */
+    public static void openLocalPlayerInventory() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null) {
+            minecraft.setScreen(new InventoryScreen(minecraft.player));
+        }
+    }
 }

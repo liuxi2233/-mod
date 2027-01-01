@@ -24,28 +24,29 @@ public final class WheelchairConfig {
     private static final Map<ResourceLocation, WheelchairTier.Stats> DEFAULTS = new LinkedHashMap<>();
 
     static {
+        // 2026-12-30 削弱：用户反馈原版数值太高。三阶段整体下调（仍可在 wheelcha-server.toml 里改）。
         WheelchairTier.Stats diamond = new WheelchairTier.Stats();
-        diamond.damageMultiplier = 1.5f;
-        diamond.percentDamage = 0.04f;
-        diamond.attackSpeedBonus = 0.30f;
-        diamond.rideDamageReduction = 0.50f;
-        diamond.totemCooldownSeconds = 120;
+        diamond.damageMultiplier = 1.25f;
+        diamond.percentDamage = 0.02f;
+        diamond.attackSpeedBonus = 0.20f;
+        diamond.rideDamageReduction = 0.35f;
+        diamond.totemCooldownSeconds = 150;
         diamond.accentColor = 0x8DD9F2;
 
         WheelchairTier.Stats netherite = new WheelchairTier.Stats();
-        netherite.damageMultiplier = 2.0f;
-        netherite.percentDamage = 0.08f;
-        netherite.attackSpeedBonus = 0.70f;
-        netherite.rideDamageReduction = 0.70f;
-        netherite.totemCooldownSeconds = 90;
+        netherite.damageMultiplier = 1.6f;
+        netherite.percentDamage = 0.04f;
+        netherite.attackSpeedBonus = 0.45f;
+        netherite.rideDamageReduction = 0.55f;
+        netherite.totemCooldownSeconds = 120;
         netherite.accentColor = 0xCCA436;
 
         WheelchairTier.Stats dragon = new WheelchairTier.Stats();
-        dragon.damageMultiplier = 3.0f;
-        dragon.percentDamage = 0.15f;
-        dragon.attackSpeedBonus = 1.00f;
-        dragon.rideDamageReduction = 0.90f;
-        dragon.totemCooldownSeconds = 60;
+        dragon.damageMultiplier = 2.2f;
+        dragon.percentDamage = 0.07f;
+        dragon.attackSpeedBonus = 0.65f;
+        dragon.rideDamageReduction = 0.75f;
+        dragon.totemCooldownSeconds = 90;
         dragon.canFly = true;
         dragon.boostPower = 2.0f;
         dragon.accentColor = 0x9E4DD9;

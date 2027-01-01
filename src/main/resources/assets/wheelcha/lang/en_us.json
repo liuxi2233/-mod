@@ -1,9 +1,21 @@
 {
-  "item.wheelcha.wheelchair_diamond": "钻石轮椅",
-  "item.wheelcha.wheelchair_netherite": "下界合金轮椅",
-  "item.wheelcha.wheelchair_dragon": "龙轮椅",
-  "item.wheelcha.dragon_upgrade_template": "龙轮椅锻造模板",
-  "entity.wheelcha.wheelchair": "轮椅",
-  "key.categories.wheelcha": "轮椅",
-  "key.wheelcha.ride": "骑乘 / 下来"
+  "item.wheelcha.wheelchair_diamond": "Diamond Wheelchair",
+  "item.wheelcha.wheelchair_netherite": "Netherite Wheelchair",
+  "item.wheelcha.wheelchair_dragon": "Dragon Wheelchair",
+  "item.wheelcha.dragon_upgrade_template": "Dragon Wheelchair Upgrade Template",
+  "item.wheelcha.dragon_marrow": "Dragon Marrow",
+  "item.wheelcha.soulforge_core": "Soulforge Core",
+  "item.wheelcha.totem_essence": "Totem Essence",
+  "item.wheelcha.dragonkin_altar": "Void Dragonkin Altar",
+  "item.wheelcha.soulforge_altar": "Soulforge Overseer Altar",
+  "item.wheelcha.totem_altar": "Totem Wraith Altar",
+  "block.wheelcha.dragonkin_altar.needs": "Requires %s to summon Void Dragonkin",
+  "block.wheelcha.soulforge_altar.needs": "Requires %s to summon Soulforge Overseer",
+  "block.wheelcha.totem_altar.needs": "Requires %s to summon Totem Wraith",
+  "entity.wheelcha.wheelchair": "Wheelchair",
+  "entity.wheelcha.void_dragonkin": "Void Dragonkin",
+  "entity.wheelcha.soulforge_overseer": "Soulforge Overseer",
+  "entity.wheelcha.totem_wraith": "Totem Wraith",
+  "key.categories.wheelcha": "Wheelchair",
+  "key.wheelcha.ride": "Ride / Dismount"
 }

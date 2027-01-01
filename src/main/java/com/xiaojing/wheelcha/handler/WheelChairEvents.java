@@ -33,6 +33,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -174,10 +175,91 @@ public class WheelChairEvents {
         event.setCanceled(true);
     }
 
-    // ==================== 攻速加成（按阶段；骑着或戴在饰品栏时生效） ====================
+    // ==================== 传送跟随 ====================
+    // 小地图等 mod 传送只把玩家本体传走，轮椅会留在原地（看起来就是「丢了」）。
+    // 服务端每 tick 检查：骑着轮椅时，如果轮椅离玩家超过 8 格（正常骑乘拉不开这个距离），
+    // 就把轮椅拽到玩家身边；跨维度传送则在新维度补一把同阶段的。
+
+    private static final double TELEPORT_FOLLOW_DISTANCE_SQR = 64.0; // 8 格
+
+    private static void followTeleport(Player player) {
+        if (player.level().isClientSide) return;
+        if (!(player instanceof ServerPlayer serverPlayer)) return;
+        if (!(player.getVehicle() instanceof WheelChairEntity chair)) return;
+
+        if (chair.level() != player.level()) {
+            // 跨维度：先生成新的、成功了才删旧的，避免任何一步失败把轮椅弄丢
+            net.minecraft.resources.ResourceLocation tierId = chair.getTierId();
+            UUID owner = chair.getOwnerUUID();
+            WheelChairEntity fresh = WheelchaMod.WHEELCHAIR_ENTITY.get().create(serverPlayer.serverLevel());
+            if (fresh == null) return;
+            fresh.setTierId(tierId);
+            fresh.setOwnerUUID(owner);
+            fresh.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0.0F);
+            if (serverPlayer.serverLevel().addFreshEntity(fresh)) {
+                player.stopRiding();
+                chair.discard();
+                player.startRiding(fresh, true);
+            }
+        } else if (chair.distanceToSqr(player) > TELEPORT_FOLLOW_DISTANCE_SQR) {
+            // 同维度传送：直接把轮椅移到玩家脚下
+            chair.teleportTo(player.getX(), player.getY(), player.getZ());
+            chair.setYRot(player.getYRot());
+            chair.setXRot(player.getXRot());
+            chair.yHeadRot = player.getYRot();
+            chair.setDeltaMovement(0.0, 0.0, 0.0);
+        }
+    }
+
+    // ==================== 瞬移下座兜底：珍珠等「传送即下座」的场景不丢轮椅 ====================
+    // 原版字节码实锤：ThrownEnderpearl 落地时，若投掷者是乘客（isPassenger），
+    // 调 ServerPlayer.dismountTo(落点) = removeVehicle() + setPos()：
+    // 玩家被强制下座并传走，载具完全不动、留在原地。上面的 followTeleport 只在
+    // 「此刻还骑着」时生效，抓不到下座后的轮椅。
+    // 这里按玩家跟踪：记录上一 tick 骑的轮椅 + 上一 tick 玩家位置；若此刻玩家没骑它、
+    // 但上一 tick 还骑着、且这一 tick 位置瞬移超过 8 格（正常下车走路一 tick 动不了
+    // 8 格，不会误伤）→ 把轮椅拽到玩家脚下。任何同维度瞬移（珍珠、紫颂果等）都兜住。
+
+    private static final Map<UUID, RideTrack> RIDE_TRACK = new HashMap<>();
+
+    private record RideTrack(WheelChairEntity chair, double x, double y, double z) {}
+
+    private static void trackTeleportDismount(Player player) {
+        if (player.level().isClientSide) return;
+        UUID uuid = player.getUUID();
+        if (player.getVehicle() instanceof WheelChairEntity chair) {
+            // 骑着：每 tick 刷新记录
+            RIDE_TRACK.put(uuid, new RideTrack(chair, player.getX(), player.getY(), player.getZ()));
+            return;
+        }
+        // 没骑：取走上一 tick 的记录（只判定一次，随后清掉）
+        RideTrack track = RIDE_TRACK.remove(uuid);
+        if (track == null) return;
+        WheelChairEntity chair = track.chair();
+        if (chair.isRemoved() || chair.level() != player.level()) return;
+        if (!player.isAlive()) return;
+        if (player.distanceToSqr(track.x(), track.y(), track.z()) > TELEPORT_FOLLOW_DISTANCE_SQR) {
+            // 瞬移下座：把轮椅传到玩家脚下（与 followTeleport 同维度分支一致，清速度）
+            chair.teleportTo(player.getX(), player.getY(), player.getZ());
+            chair.setYRot(player.getYRot());
+            chair.setXRot(player.getXRot());
+            chair.yHeadRot = player.getYRot();
+            chair.setDeltaMovement(0.0, 0.0, 0.0);
+        }
+    }
+
+    // 玩家退出时清理跟踪记录，防止 map 无限涨
+    @SubscribeEvent
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        RIDE_TRACK.remove(event.getEntity().getUUID());
+    }
+
+    // ==================== 玩家 tick：攻速加成（按阶段；骑着或戴在饰品栏时生效）＋ 传送跟随 ====================
     @SubscribeEvent
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
+        followTeleport(event.player);
+        trackTeleportDismount(event.player);
         Player player = event.player;
         AttributeInstance speedAttr = player.getAttributes().getInstance(Attributes.ATTACK_SPEED);
         if (speedAttr == null) return;

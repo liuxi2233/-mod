@@ -55,35 +55,78 @@ public class WheelChairRenderer extends EntityRenderer<WheelChairEntity> {
     public void render(WheelChairEntity entity, float entityYaw, float partialTick,
                        PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
         WheelChairModel model = WheelChairModel.get(entity.getTierId());
-        ResourceLocation texture = model.texture;
-
         // 点缀色取自阶段配置（accent_color，0xRRGGBB）
         WheelchairTier.Stats stats = entity.getTier().stats();
-        int color = stats.accentColor;
-        float ar = ((color >> 16) & 0xFF) / 255.0F;
-        float ag = ((color >> 8) & 0xFF) / 255.0F;
-        float ab = (color & 0xFF) / 255.0F;
-
         float travel = this.updateTravel(entity);
 
         poseStack.pushPose();
-        poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot())));
-        // 两遍画，而且必须「先全部写普通缓冲、再取自发光缓冲」：
-        // MultiBufferSource.BufferSource 对非 fixed 的 RenderType 共用同一个 BufferBuilder，
-        // 再取一次别的 RenderType 的缓冲会把上一个批次结束掉并复用同一个构建器。
-        // 所以不能同时持有两个 VertexConsumer —— 否则整台轮椅都会写进第二遍（眼睛层：叠加发光、不写深度），
-        // 游戏里看起来就是一团半透明的发光线条（2026-12-26 实测踩过）。
-        emitPass(model, poseStack, bufferSource.getBuffer(RenderType.entityCutoutNoCull(texture)),
-                false, ar, ag, ab, travel, packedLight);
-        emitPass(model, poseStack, bufferSource.getBuffer(RenderType.eyes(texture)),
-                true, ar, ag, ab, travel, packedLight);
+        // 先转 yaw（水平朝向），再转 pitch（俯仰）——飞行时轮椅要跟着玩家视线低头/抬头
+        float yaw = Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot());
+        float pitch = Mth.rotLerp(partialTick, entity.xRotO, entity.getXRot());
+        poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - yaw));
+        poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
+        renderModel(model, poseStack, bufferSource, packedLight, stats.accentColor, travel);
         poseStack.popPose();
         super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
     }
 
+    /**
+     * 把模型画到当前 poseStack 上。调用方负责实体朝向（yaw）等变换，这里不再动朝向。
+     * 两遍画，而且必须「先全部写普通缓冲、再取自发光缓冲」：
+     * MultiBufferSource.BufferSource 对非 fixed 的 RenderType 共用同一个 BufferBuilder，
+     * 再取一次别的 RenderType 的缓冲会把上一个批次结束掉并复用同一个构建器。
+     * 所以不能同时持有两个 VertexConsumer —— 否则整个模型都会写进第二遍（眼睛层：叠加发光、不写深度），
+     * 游戏里看起来就是一团半透明的发光线条（2026-12-26 实测踩过）。
+     *
+     * @param accentColor 点缀色 0xRRGGBB；tint 材质（accent* / hub / glow / gem）乘这个颜色
+     * @param travel      轮子滚动用的累计距离；没有 spin 组的模型（如坠月龙嗣）传 0 即可
+     */
+    public static void renderModel(WheelChairModel model, PoseStack poseStack, MultiBufferSource bufferSource,
+                                   int packedLight, int accentColor, float travel, GroupPose... poses) {
+        ResourceLocation texture = model.texture;
+        float ar = ((accentColor >> 16) & 0xFF) / 255.0F;
+        float ag = ((accentColor >> 8) & 0xFF) / 255.0F;
+        float ab = (accentColor & 0xFF) / 255.0F;
+        emitPass(model, poseStack, bufferSource.getBuffer(RenderType.entityCutoutNoCull(texture)),
+                false, ar, ag, ab, travel, packedLight, poses);
+        emitPass(model, poseStack, bufferSource.getBuffer(RenderType.eyes(texture)),
+                true, ar, ag, ab, travel, packedLight, poses);
+    }
+
+    /**
+     * 单组姿态：把名为 {@code group} 的组先平移 (offX,offY,offZ)，再绕模型空间枢轴 (px,py,pz) 旋转。
+     * 旋转顺序 X → Y → Z（度）。模型车头朝 -Z（与轮椅朝向约定一致）、上方 +Y、右手边 +X：
+     * <ul>
+     *   <li>绕 X：正 = 顶部往后倒（举锤），负 = 顶部往前砸（落锤）；</li>
+     *   <li>绕 Z：正 = 右侧（+X）抬高，适合右翼上扇；左翼上扇用负角；</li>
+     *   <li>绕 Y：正 = 前端（-Z）朝 +X 转。</li>
+     * </ul>
+     * 同一个组可以给多个姿态，按传入顺序依次叠加（先平移再旋转）。
+     */
+    public record GroupPose(String group, float px, float py, float pz,
+                            float rotXDeg, float rotYDeg, float rotZDeg,
+                            float offX, float offY, float offZ) {
+
+        /** 只绕 X 轴转 */
+        public static GroupPose rotX(String group, float px, float py, float pz, float deg) {
+            return new GroupPose(group, px, py, pz, deg, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F);
+        }
+
+        /** 只绕 Y 轴转 */
+        public static GroupPose rotY(String group, float px, float py, float pz, float deg) {
+            return new GroupPose(group, px, py, pz, 0.0F, deg, 0.0F, 0.0F, 0.0F, 0.0F);
+        }
+
+        /** 只绕 Z 轴转 */
+        public static GroupPose rotZ(String group, float px, float py, float pz, float deg) {
+            return new GroupPose(group, px, py, pz, 0.0F, 0.0F, deg, 0.0F, 0.0F, 0.0F);
+        }
+    }
+
     /** 画一遍模型：emissivePass=false 画普通件（受光照、写深度），true 只画自发光件（gem/glow） */
     private static void emitPass(WheelChairModel model, PoseStack poseStack, VertexConsumer vc, boolean emissivePass,
-                                 float ar, float ag, float ab, float travel, int packedLight) {
+                                 float ar, float ag, float ab, float travel, int packedLight,
+                                 GroupPose[] poses) {
         for (WheelChairModel.Group g : model.groups) {
             poseStack.pushPose();
             if (g.spin) {
@@ -91,6 +134,18 @@ public class WheelChairRenderer extends EntityRenderer<WheelChairEntity> {
                 poseStack.translate(g.spinX, g.spinY, g.spinZ);
                 poseStack.mulPose(Axis.XP.rotationDegrees(-travel / g.spinR * RAD_TO_DEG));
                 poseStack.translate(-g.spinX, -g.spinY, -g.spinZ);
+            }
+            for (GroupPose p : poses) {
+                if (!g.name.equals(p.group())) {
+                    continue;
+                }
+                // 先平移、再绕枢轴（握柄/肩位/翼根等）旋转这一组，其它组不动
+                poseStack.translate(p.offX(), p.offY(), p.offZ());
+                poseStack.translate(p.px(), p.py(), p.pz());
+                poseStack.mulPose(Axis.XP.rotationDegrees(p.rotXDeg()));
+                poseStack.mulPose(Axis.YP.rotationDegrees(p.rotYDeg()));
+                poseStack.mulPose(Axis.ZP.rotationDegrees(p.rotZDeg()));
+                poseStack.translate(-p.px(), -p.py(), -p.pz());
             }
             for (WheelChairModel.Part p : g.parts) {
                 if (p.emissive != emissivePass) {
@@ -106,9 +161,17 @@ public class WheelChairRenderer extends EntityRenderer<WheelChairEntity> {
                     poseStack.mulPose(Axis.XP.rotationDegrees(p.rx));
                     poseStack.translate(-p.ox, -p.oy, -p.oz);
                 }
-                float cr = p.tinted ? ar : 1.0F;
-                float cg = p.tinted ? ag : 1.0F;
-                float cb = p.tinted ? ab : 1.0F;
+                float cr, cg, cb;
+                if (p.color >= 0) {
+                    // 固定色部件：不跟 accent 走（BOSS 用它在一只身上混两种点缀色，比如橙色熔岩 + 紫色骨刺）
+                    cr = ((p.color >> 16) & 0xFF) / 255.0F;
+                    cg = ((p.color >> 8) & 0xFF) / 255.0F;
+                    cb = (p.color & 0xFF) / 255.0F;
+                } else {
+                    cr = p.tinted ? ar : 1.0F;
+                    cg = p.tinted ? ag : 1.0F;
+                    cb = p.tinted ? ab : 1.0F;
+                }
                 PoseStack.Pose pose = poseStack.last();
                 switch (p.kind) {
                     case BOX -> emitBox(pose, vc, model, p, cr, cg, cb, packedLight);

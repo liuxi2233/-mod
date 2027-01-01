@@ -25,5 +25,9 @@ public class WheelChairClient {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(WheelchaMod.WHEELCHAIR_ENTITY.get(), WheelChairRenderer::new);
+        event.registerEntityRenderer(WheelchaMod.VOID_DRAGONKIN.get(), VoidDragonkinRenderer::new);
+        event.registerEntityRenderer(WheelchaMod.SOULFORGE_OVERSEER.get(), SoulforgeOverseerRenderer::new);
+        event.registerEntityRenderer(WheelchaMod.TOTEM_WRAITH.get(), TotemWraithRenderer::new);
+        event.registerEntityRenderer(WheelchaMod.VOID_BOLT.get(), VoidBoltRenderer::new);
     }
 }

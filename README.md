@@ -1,4 +1,4 @@
-# 铁砧轮椅 · WheelChair Mod
+﻿# 铁砧轮椅 · WheelChair Mod
 
 一把可以骑着走、逐级升级的轮椅，面向 **Minecraft 1.20.1 / Forge 47.x**。毕业纪念道具：骑乘减伤、攻击成真伤、不死庇护，满级能飞。
 
@@ -133,7 +133,7 @@ public static final RegistryObject<Item> STAR_WHEELCHAIR = ITEMS.register("wheel
 
 完成。实体、战斗、不死庇护、饰品、飞行都会自动按新阶段的数值工作，不需要再写别的代码。
 
-在你的 `build.gradle` 里把本模组的 jar 加为编译依赖即可（`compileOnly files("libs/wheelcha-1.0.0.jar")`，或等模组发布到 Maven 仓库后用仓库坐标）。
+在你的 `build.gradle` 里把本模组的 jar 加为编译依赖即可（`compileOnly files("libs/wheelcha-1.1.0.jar")`，或等模组发布到 Maven 仓库后用仓库坐标）。
 
 可用接口：
 
